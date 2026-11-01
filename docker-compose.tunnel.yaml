@@ -1,0 +1,44 @@
+name: umbrel
+x-logging: &default-logging
+  options:
+    max-size: '5m'
+    max-file: '1'
+  driver: json-file
+
+services:
+  app:
+    image: dockurr/umbrel:latest
+    container_name: umbrel-app
+    hostname: ${BASE_HOST_NAME:-$HOSTNAME}
+    restart: always
+    pull_policy: always
+    tty: true
+    stdin_open: true
+    logging: *default-logging
+    environment:
+      TZ: ${TZ:-America/New_York}
+      CONTAINER_NAME: umbrel-app
+      HOSTNAME: ${BASE_HOST_NAME:-$HOSTNAME}
+    volumes:
+      - './volumes/data/umbrel:/data:z'
+      - '/var/run/docker.sock:/var/run/docker.sock:ro'
+    healthcheck:
+      test: ['CMD-SHELL', 'timeout 10s bash -c ":> /dev/tcp/127.0.0.1/80"']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    labels:
+      - 'cloudflare.enable=true'
+      - 'cloudflare.service=http://umbrel-app:80'
+      - 'cloudflare.hostname=${BASE_HOST_NAME:-$HOSTNAME}'
+    networks:
+      - umbrel
+      - cloudflare
+
+networks:
+  umbrel:
+    name: umbrel
+    external: false
+  cloudflare:
+    external: true

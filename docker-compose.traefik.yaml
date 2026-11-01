@@ -1,0 +1,52 @@
+name: umbrel
+x-logging: &default-logging
+  options:
+    max-size: '5m'
+    max-file: '1'
+  driver: json-file
+
+services:
+  app:
+    image: dockurr/umbrel:latest
+    container_name: umbrel-app
+    hostname: ${BASE_HOST_NAME:-$HOSTNAME}
+    restart: always
+    pull_policy: always
+    tty: true
+    stdin_open: true
+    logging: *default-logging
+    environment:
+      TZ: ${TZ:-America/New_York}
+      CONTAINER_NAME: umbrel-app
+      HOSTNAME: ${BASE_HOST_NAME:-$HOSTNAME}
+    volumes:
+      - './volumes/data/umbrel:/data:z'
+      - '/var/run/docker.sock:/var/run/docker.sock:ro'
+    healthcheck:
+      test: ['CMD-SHELL', 'timeout 10s bash -c ":> /dev/tcp/127.0.0.1/80"']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=traefik'
+      - 'traefik.http.routers.umbrel-app.entrypoints=http'
+      - 'traefik.http.routers.umbrel-app.rule=Host(`${BASE_HOST_NAME:-$HOSTNAME}`)'
+      - 'traefik.http.routers.umbrel-app.middlewares=umbrel-app-https-redirect'
+      - 'traefik.http.middlewares.umbrel-app-https-redirect.redirectscheme.scheme=https'
+      - 'traefik.http.routers.umbrel-app-secure.entrypoints=https'
+      - 'traefik.http.routers.umbrel-app-secure.rule=Host(`${BASE_HOST_NAME:-$HOSTNAME}`)'
+      - 'traefik.http.routers.umbrel-app-secure.tls.certresolver=cloudflare'
+      - 'traefik.http.routers.umbrel-app-secure.service=umbrel-app'
+      - 'traefik.http.services.umbrel-app.loadbalancer.server.port=80'
+    networks:
+      - umbrel
+      - traefik
+
+networks:
+  umbrel:
+    name: umbrel
+    external: false
+  traefik:
+    external: true
